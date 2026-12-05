@@ -173,7 +173,7 @@ fmt.Println(symbols.Symbols["EUR"].Name, symbols.Symbols["EUR"].Symbol) // Euro 
 
 ### OfficialRates(ctx, bank, source, target) and OfficialSources(ctx)
 
-The latest official table published by a central bank or tax authority ([141 central banks and 68 tax and customs authorities](https://allratestoday.com/central-bank-rates-api/institutions/): HMRC, US Treasury, Swiss BAZG, India's CBIC). These are the fixed, citable rates for invoicing, tax, customs and accounting, not live market rates. No key needed. Cite `RateDate`, not today's date.
+The latest official table published by a central bank or [tax authority](https://allratestoday.com/tax-authority-rates-api/) ([141 central banks and 68 tax and customs authorities](https://allratestoday.com/central-bank-rates-api/institutions/): HMRC, US Treasury, Swiss BAZG, India's CBIC). These are the fixed, citable rates for invoicing, tax, customs and accounting, not live market rates. No key needed. Cite `RateDate`, not today's date.
 
 ```go
 keyless := allratestoday.NewClient("")
