@@ -16,7 +16,7 @@ The official Go client for the [AllRatesToday](https://allratestoday.com) curren
 - 💱 **Conversion** — convert an amount at the current rate, or at a past date's rate on a paid plan
 - 🏛️ **Official rates** — the official tables of [141 central banks and 68 tax and customs authorities](https://allratestoday.com/central-bank-rates-api/institutions/), no key needed
 - 🧩 **Typed responses** — every method decodes into a documented struct with JSON tags
-- 🛡️ **Typed errors** — non-2xx responses surface as a `*allratestoday.Error` with status code and body
+- 🛡️ **Typed errors** — non-2xx responses, timeouts and network failures surface as a `*allratestoday.Error`
 - ⏱️ **Context-aware** — every method takes a `context.Context` for timeouts and cancellation
 - 🔧 **Functional options** — `WithBaseURL` and `WithHTTPClient` for testing and custom transports
 - 📦 **Zero dependencies** — standard library only (`net/http` + `encoding/json`)
@@ -216,16 +216,19 @@ The default HTTP client uses a 10-second timeout; use `context.WithTimeout` for 
 
 ## 🛡️ Error handling
 
-Non-2xx API responses come back as a `*allratestoday.Error` carrying the HTTP status code and response body; a missing key is `allratestoday.ErrMissingAPIKey`; transport, validation and decode failures are wrapped standard errors. Use `errors.As` to branch:
+Non-2xx API responses come back as a `*allratestoday.Error` carrying the HTTP status code and response body. A timeout or network failure is also a `*allratestoday.Error`, with `StatusCode` 0 and `Message` set to `Request timed out after <N> ms` or `Network error: <cause>`; the original error stays reachable through `errors.Is` / `errors.As`. A missing key is `allratestoday.ErrMissingAPIKey`; validation and decode failures are wrapped standard errors. Use `errors.As` to branch:
 
 ```go
 rates, err := client.Latest(ctx, "USD", nil)
 if err != nil {
 	var apiErr *allratestoday.Error
+	if errors.As(err, &apiErr) && apiErr.StatusCode == 0 {
+		log.Fatalf("no response: %s", apiErr.Message) // timeout or network failure
+	}
 	if errors.As(err, &apiErr) {
 		log.Fatalf("API error %d: %s", apiErr.StatusCode, apiErr.Message)
 	}
-	log.Fatalf("request failed: %v", err) // network, timeout, or parse failure
+	log.Fatalf("request failed: %v", err) // validation or parse failure
 }
 fmt.Println(rates.Rates)
 ```

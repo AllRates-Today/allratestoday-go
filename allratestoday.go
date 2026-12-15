@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -82,18 +83,29 @@ func NewClient(apiKey string, opts ...Option) *Client {
 	return c
 }
 
-// Error is returned when the API responds with a non-2xx status code.
+// Error is returned when the API responds with a non-2xx status code, or
+// when the request times out or fails at the network level (StatusCode 0).
 type Error struct {
-	// StatusCode is the HTTP status code returned by the API.
+	// StatusCode is the HTTP status code returned by the API, or 0 for a
+	// timeout or network failure.
 	StatusCode int
 	// Message is the response body (usually a JSON error payload such as
-	// {"error":"..."}).
+	// {"error":"..."}), or "Request timed out after <N> ms" /
+	// "Network error: <cause>" when no response arrived.
 	Message string
+	// Err is the underlying transport error when StatusCode is 0.
+	Err error
 }
 
 func (e *Error) Error() string {
+	if e.StatusCode == 0 {
+		return "allratestoday: " + e.Message
+	}
 	return fmt.Sprintf("allratestoday: API error (HTTP %d): %s", e.StatusCode, e.Message)
 }
+
+// Unwrap returns the underlying transport error, if any.
+func (e *Error) Unwrap() error { return e.Err }
 
 // ---------------------------------------------------------------------------
 // Response types
@@ -284,7 +296,7 @@ func (c *Client) get(ctx context.Context, path string, params url.Values, out an
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("allratestoday: request failed: %w", err)
+		return c.transportError(ctx, err)
 	}
 	defer resp.Body.Close()
 
@@ -301,6 +313,22 @@ func (c *Client) get(ctx context.Context, path string, params url.Values, out an
 		return fmt.Errorf("allratestoday: parse response: %w", err)
 	}
 	return nil
+}
+
+// transportError wraps a failed request (no HTTP response) in an *Error.
+func (c *Client) transportError(ctx context.Context, err error) error {
+	if errors.Is(err, context.Canceled) {
+		return fmt.Errorf("allratestoday: request canceled: %w", err)
+	}
+	var ne net.Error
+	if errors.As(err, &ne) && ne.Timeout() {
+		msg := "Request timed out"
+		if ctx.Err() == nil && c.httpClient.Timeout > 0 {
+			msg = fmt.Sprintf("Request timed out after %d ms", c.httpClient.Timeout.Milliseconds())
+		}
+		return &Error{Message: msg, Err: err}
+	}
+	return &Error{Message: "Network error: " + err.Error(), Err: err}
 }
 
 func (c *Client) requireKey() error {

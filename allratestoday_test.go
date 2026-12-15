@@ -3,6 +3,7 @@ package allratestoday
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -323,6 +324,49 @@ func TestParseError(t *testing.T) {
 	var apiErr *Error
 	if errors.As(err, &apiErr) {
 		t.Errorf("parse failure should not be an *Error: %v", err)
+	}
+}
+
+func TestTimeoutError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(200 * time.Millisecond)
+	}))
+	defer server.Close()
+
+	c := NewClient("k", WithBaseURL(server.URL), WithHTTPClient(&http.Client{Timeout: 50 * time.Millisecond}))
+	_, err := c.Latest(context.Background(), "USD", nil)
+	var apiErr *Error
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("expected *Error, got %T: %v", err, err)
+	}
+	if apiErr.StatusCode != 0 || apiErr.Message != "Request timed out after 50 ms" {
+		t.Errorf("unexpected error: %+v", apiErr)
+	}
+	if err.Error() != "allratestoday: Request timed out after 50 ms" {
+		t.Errorf("Error() = %q", err.Error())
+	}
+	var ne net.Error
+	if !errors.As(err, &ne) || !ne.Timeout() {
+		t.Errorf("underlying timeout error not unwrappable: %v", err)
+	}
+}
+
+func TestNetworkError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	addr := server.URL
+	server.Close()
+
+	_, err := NewClient("k", WithBaseURL(addr)).Latest(context.Background(), "USD", nil)
+	var apiErr *Error
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("expected *Error, got %T: %v", err, err)
+	}
+	if apiErr.StatusCode != 0 || !strings.HasPrefix(apiErr.Message, "Network error: ") {
+		t.Errorf("unexpected error: %+v", apiErr)
+	}
+	var opErr *net.OpError
+	if !errors.As(err, &opErr) {
+		t.Errorf("underlying *net.OpError not unwrappable: %v", err)
 	}
 }
 
