@@ -1,13 +1,14 @@
 // Package allratestoday is the official Go client for the AllRatesToday
 // exchange rate API (https://allratestoday.com). It provides real-time
 // mid-market exchange rates for 160+ currencies, conversion, up to a year
-// of daily history (paid plans), and the official rates published by 121
-// central banks and 3 tax authorities.
+// of daily history (paid plans), and the official rates published by 141
+// central banks and 68 tax and customs authorities.
 //
-// Create a free API key at https://allratestoday.com/register (300 free
-// requests, lifetime). Keys look like "art_live_...", and the client sends
-// yours as a Bearer token in the Authorization header. Symbols,
-// OfficialRates and OfficialSources work without a key. Historical and
+// Create a free API key at https://allratestoday.com/register.
+// Keys look like "art_live_...", and the client sends
+// yours as a Bearer token in the Authorization header. Symbols
+// and OfficialSources work without a key. OfficialRates needs one for tax and
+// customs sources and some central banks. Historical and
 // dated rates (ConvertOnDate, Historical, TimeSeries, GetHistoricalRates)
 // need a paid plan; free and trial keys get HTTP 403 with code
 // "historical_requires_paid_plan". The keyed API sends no CORS headers,
@@ -69,7 +70,8 @@ func WithHTTPClient(httpClient *http.Client) Option {
 
 // NewClient returns a Client that authenticates with the given API key.
 // Get a free key at https://allratestoday.com/register. Pass "" to use only
-// the keyless methods (Symbols, OfficialRates, OfficialSources).
+// the methods that need no key (Symbols, OfficialSources, and OfficialRates for
+// some central banks such as the ECB).
 func NewClient(apiKey string, opts ...Option) *Client {
 	c := &Client{
 		apiKey:     apiKey,
@@ -597,7 +599,8 @@ var bankCode = regexp.MustCompile(`^[a-z0-9_-]{2,20}$`)
 // OfficialRates returns the latest table of official rates published by a
 // central bank or tax authority (e.g. "ecb", "fed", "hmrc"). Pass source
 // and target (e.g. "EUR", "USD") for one pair, or both empty for the full
-// table. No API key needed.
+// table. A free API key covers every source; tax and customs sources and
+// some central banks answer 401 without one.
 func (c *Client) OfficialRates(ctx context.Context, bank, source, target string) (*OfficialRatesResponse, error) {
 	code := strings.ToLower(strings.TrimSpace(bank))
 	if !bankCode.MatchString(code) {
