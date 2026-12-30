@@ -14,7 +14,7 @@ The official Go client for the [AllRatesToday](https://allratestoday.com) curren
 - 🌍 **160+ currencies** — the full list is available keylessly via `Symbols`
 - 📅 **Historical data** — a past date, a date range, or a preset period (`1d`, `7d`, `30d`, `1y`) across the last 365 days (paid plans)
 - 💱 **Conversion** — convert an amount at the current rate, or at a past date's rate on a paid plan
-- 🏛️ **Official rates** — the official tables of [141 central banks and 68 tax and customs authorities](https://allratestoday.com/central-bank-rates-api/institutions/), no key needed
+- 🏛️ **Official rates** — the official tables of [141 central banks and 68 tax and customs authorities](https://allratestoday.com/central-bank-rates-api/institutions/), with a free key
 - 🧩 **Typed responses** — every method decodes into a documented struct with JSON tags
 - 🛡️ **Typed errors** — non-2xx responses, timeouts and network failures surface as a `*allratestoday.Error`
 - ⏱️ **Context-aware** — every method takes a `context.Context` for timeouts and cancellation
@@ -24,7 +24,7 @@ The official Go client for the [AllRatesToday](https://allratestoday.com) curren
 
 ## 🔑 Get your API key
 
-Create a free key at [allratestoday.com/register](https://allratestoday.com/register), no card. Keys look like `art_live_...`, and the SDK sends yours as a Bearer token in the `Authorization` header. `Symbols`, `OfficialRates` and `OfficialSources` work without a key; every other method returns `allratestoday.ErrMissingAPIKey` if the client has none.
+Create a free key at [allratestoday.com/register](https://allratestoday.com/register), no card. Keys look like `art_live_...`, and the SDK sends yours as a Bearer token in the `Authorization` header. `Symbols` and `OfficialSources` work without a key. `OfficialRates` works without one for some central banks (such as the ECB); tax and customs sources and the other banks need a free key. Every other method returns `allratestoday.ErrMissingAPIKey` if the client has none.
 
 A free key (and a 100-call agent trial key) covers the latest rates and conversion. History and past-date rates (`ConvertOnDate`, `Historical`, `TimeSeries`, `GetHistoricalRates`) need a [paid plan](https://allratestoday.com/pricing); on a free or trial key they return a `*allratestoday.Error` with status 403 and code `historical_requires_paid_plan`. The keyed API sends no CORS headers, so use it from server-side code, not the browser.
 
@@ -88,7 +88,7 @@ Construct a client with `allratestoday.NewClient(apiKey, opts...)`. Every method
 | `TimeSeries(ctx, startDate, endDate, base, symbols)` | `GET /api/historical-rates` (one call per symbol) | paid plan | `*TimeSeriesResponse` |
 | `GetHistoricalRates(ctx, source, target, period)` | `GET /api/historical-rates` | paid plan | `*HistoricalRatesResponse` |
 | `Symbols(ctx)` | `GET /api/v1/symbols` | no | `*SymbolsResponse` |
-| `OfficialRates(ctx, bank, source, target)` | `GET /api/open/central-bank/{bank}` | no | `*OfficialRatesResponse` |
+| `OfficialRates(ctx, bank, source, target)` | `GET /api/open/central-bank/{bank}` | most sources | `*OfficialRatesResponse` |
 | `OfficialSources(ctx)` | `GET /api/open/central-banks` | no | `*OfficialSourcesResponse` |
 
 ### Latest(ctx, base, symbols)
@@ -173,7 +173,7 @@ fmt.Println(symbols.Symbols["EUR"].Name, symbols.Symbols["EUR"].Symbol) // Euro 
 
 ### OfficialRates(ctx, bank, source, target) and OfficialSources(ctx)
 
-The latest official table published by a central bank or [tax authority](https://allratestoday.com/tax-authority-rates-api/) ([141 central banks and 68 tax and customs authorities](https://allratestoday.com/central-bank-rates-api/institutions/): HMRC, US Treasury, Swiss BAZG, India's CBIC). These are the fixed, citable rates for invoicing, tax, customs and accounting, not live market rates. No key needed. Cite `RateDate`, not today's date.
+The latest official table published by a central bank or [tax authority](https://allratestoday.com/tax-authority-rates-api/) ([141 central banks and 68 tax and customs authorities](https://allratestoday.com/central-bank-rates-api/institutions/): HMRC, US Treasury, Swiss BAZG, India's CBIC). These are the fixed, citable rates for invoicing, tax, customs and accounting, not live market rates. A free key covers all of them; tax and customs sources and some central banks (such as the RBI) return 401 without one. Cite `RateDate`, not today's date.
 
 ```go
 keyless := allratestoday.NewClient("")
