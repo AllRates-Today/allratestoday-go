@@ -270,3 +270,5 @@ The same rates are available to coding agents and LLM tools without a second int
 ## 📜 License
 
 MIT — see [LICENSE](LICENSE).
+
+<sub>AllRatesToday is a trading name of ALLRATESTODAY LIMITED, registered in England and Wales, company number 17660007.</sub>
